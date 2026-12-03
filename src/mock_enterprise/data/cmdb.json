@@ -1,0 +1,37 @@
+{
+  "_note": "Fictional assets. Shaped like ServiceNow cmdb_ci_server + cmdb_sam_sw_install records. u_* fields are custom fields a real CMDB would need to add.",
+  "servers": [
+    {"sys_id": "a1f0001", "name": "srv-pay-web-01", "ip_address": "10.10.1.11", "used_for": "Production", "u_business_criticality": "1 - most critical", "u_internet_facing": "true", "support_group": "Payments Platform"},
+    {"sys_id": "a1f0002", "name": "srv-vpn-01", "ip_address": "10.10.0.2", "used_for": "Production", "u_business_criticality": "1 - most critical", "u_internet_facing": "true", "support_group": "Network Security"},
+    {"sys_id": "a1f0003", "name": "srv-fw-edge-01", "ip_address": "10.10.0.1", "used_for": "Production", "u_business_criticality": "1 - most critical", "u_internet_facing": "true", "support_group": "Network Security"},
+    {"sys_id": "a1f0004", "name": "srv-adc-01", "ip_address": "10.10.0.5", "used_for": "Production", "u_business_criticality": "1 - most critical", "u_internet_facing": "true", "support_group": "Network Engineering"},
+    {"sys_id": "a1f0005", "name": "srv-app-java-01", "ip_address": "10.20.1.21", "used_for": "Production", "u_business_criticality": "2 - somewhat critical", "u_internet_facing": "false", "support_group": "Core Banking Apps"},
+    {"sys_id": "a1f0006", "name": "srv-mq-01", "ip_address": "10.20.1.30", "used_for": "Production", "u_business_criticality": "2 - somewhat critical", "u_internet_facing": "false", "support_group": "Integration Team"},
+    {"sys_id": "a1f0007", "name": "srv-mft-01", "ip_address": "10.10.2.40", "used_for": "Production", "u_business_criticality": "2 - somewhat critical", "u_internet_facing": "true", "support_group": "Integration Team"},
+    {"sys_id": "a1f0008", "name": "srv-php-web-02", "ip_address": "10.10.1.52", "used_for": "Production", "u_business_criticality": "3 - less critical", "u_internet_facing": "true", "support_group": "Marketing Web"},
+    {"sys_id": "a1f0009", "name": "srv-db-01", "ip_address": "10.30.1.10", "used_for": "Production", "u_business_criticality": "1 - most critical", "u_internet_facing": "false", "support_group": "Database Ops"},
+    {"sys_id": "a1f0010", "name": "srv-build-01", "ip_address": "10.40.1.15", "used_for": "Development", "u_business_criticality": "3 - less critical", "u_internet_facing": "false", "support_group": "DevOps"},
+    {"sys_id": "a1f0011", "name": "srv-test-web-01", "ip_address": "10.50.1.11", "used_for": "Test", "u_business_criticality": "4 - not critical", "u_internet_facing": "false", "support_group": "QA"},
+    {"sys_id": "a1f0012", "name": "srv-web-02", "ip_address": "10.10.1.12", "used_for": "Production", "u_business_criticality": "2 - somewhat critical", "u_internet_facing": "true", "support_group": "Payments Platform"},
+    {"sys_id": "a1f0013", "name": "srv-app-java-02", "ip_address": "10.20.1.22", "used_for": "Production", "u_business_criticality": "2 - somewhat critical", "u_internet_facing": "false", "support_group": "Core Banking Apps"}
+  ],
+  "software": [
+    {"installed_on": "a1f0001", "display_name": "Apache HTTP Server", "version": "2.4.49", "u_cpe_product": "apache:http_server"},
+    {"installed_on": "a1f0001", "display_name": "OpenSSL", "version": "1.1.1k", "u_cpe_product": "openssl:openssl"},
+    {"installed_on": "a1f0001", "display_name": "OpenSSH", "version": "8.9p1", "u_cpe_product": "openbsd:openssh"},
+    {"installed_on": "a1f0002", "display_name": "FortiOS", "version": "7.2.4", "u_cpe_product": "fortinet:fortios"},
+    {"installed_on": "a1f0003", "display_name": "PAN-OS", "version": "10.2.7-h1", "u_cpe_product": "paloaltonetworks:pan-os"},
+    {"installed_on": "a1f0004", "display_name": "NetScaler ADC", "version": "13.1-48.47", "u_cpe_product": "citrix:netscaler_application_delivery_controller"},
+    {"installed_on": "a1f0005", "display_name": "Apache Log4j", "version": "2.14.1", "u_cpe_product": "apache:log4j"},
+    {"installed_on": "a1f0005", "display_name": "Spring Framework", "version": "5.3.17", "u_cpe_product": "vmware:spring_framework"},
+    {"installed_on": "a1f0006", "display_name": "Apache ActiveMQ", "version": "5.17.5", "u_cpe_product": "apache:activemq"},
+    {"installed_on": "a1f0007", "display_name": "MOVEit Transfer", "version": "2022.1.5", "u_cpe_product": "progress:moveit_transfer"},
+    {"installed_on": "a1f0008", "display_name": "PHP", "version": "8.1.28", "u_cpe_product": "php:php"},
+    {"installed_on": "a1f0009", "display_name": "OpenSSH", "version": "9.3p1", "u_cpe_product": "openbsd:openssh"},
+    {"installed_on": "a1f0010", "display_name": "XZ Utils", "version": "5.6.1", "u_cpe_product": "tukaani:xz"},
+    {"installed_on": "a1f0010", "display_name": "libcurl", "version": "8.3.0", "u_cpe_product": "haxx:libcurl"},
+    {"installed_on": "a1f0011", "display_name": "Apache HTTP Server", "version": "2.4.49", "u_cpe_product": "apache:http_server"},
+    {"installed_on": "a1f0012", "display_name": "Apache HTTP Server", "version": "2.4.62", "u_cpe_product": "apache:http_server"},
+    {"installed_on": "a1f0013", "display_name": "Apache Log4j", "version": "2.17.1", "u_cpe_product": "apache:log4j"}
+  ]
+}
