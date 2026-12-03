@@ -20,6 +20,18 @@ def _best_priority(items: list[ScoredFinding]):
     return min((s.priority for s in items), key=lambda p: _ORDER[p])
 
 
+def _describe(r) -> str:
+    """CPE match -> readable range, e.g. '>= 2.4.0, < 2.4.60' or '2.4.49'."""
+    if r.version not in ("*", "-"):
+        return r.version + (r.update if r.update not in ("*", "-", "") else "")
+    parts = []
+    if r.start_incl: parts.append(f">= {r.start_incl}")
+    if r.start_excl: parts.append(f"> {r.start_excl}")
+    if r.end_incl: parts.append(f"<= {r.end_incl}")
+    if r.end_excl: parts.append(f"< {r.end_excl}")
+    return ", ".join(parts)
+
+
 def safe_target(product: str | None, candidates: list[str], cves: list[str],
                 intel: dict[str, CveIntel]) -> tuple[str | None, list[str]]:
     """Smallest candidate version that is outside *every* vulnerable range of
@@ -81,13 +93,16 @@ def build_tasks(scored: list[ScoredFinding], assets: dict[str, Asset], intel: di
         if any("cvss_unknown_assumed_high" in s.rules_fired for s in items):
             flags.append("CVSS missing; impact assumed high.")
 
+        prod_key = product if product and not str(product).startswith("qid:") else None
         cve_facts = []
         for s in sorted(items, key=lambda s: -s.score):
             i = intel[s.finding.cve]
+            ranges = [_describe(r) for r in i.affected if prod_key and r.cpe_product == prod_key][:12]
             cve_facts.append({
                 "cve": i.cve, "cvss": i.cvss, "epss": i.epss, "epss_percentile": i.epss_percentile,
                 "kev": i.kev, "kev_ransomware": i.kev_ransomware, "kev_date_added": i.kev_date_added,
                 "fixed_in": s.applicability.fixed_in, "applicability": s.applicability.reason,
+                "vulnerable_versions": [x for x in ranges if x],
                 "score": s.score, "priority": s.priority, "score_breakdown": s.breakdown,
                 "rules_fired": s.rules_fired, "scanner_detection": s.finding.detection_type,
                 "scanner_title": s.finding.qid_title,

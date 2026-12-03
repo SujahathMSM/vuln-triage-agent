@@ -59,6 +59,11 @@ Put `MISTRAL_API_KEY=...` in `.env` (copy `.env.example`). With the key set the 
 role, so everything runs offline. `triage eval --llm` drafts every task with the model and
 reports first-try pass rate, retries, fallbacks, tokens and latency.
 
+Reasoning models such as Mistral Large 4 think at `high` effort unless told otherwise. With
+that default, the first Large 4 run used 60k completion tokens for 18 short tickets, took
+15 minutes and timed out on 6. `MISTRAL_REASONING_EFFORT` (default `low`), `LLM_TIMEOUT_S`
+and `LLM_CONCURRENCY` control this. Drafts run 4 at a time.
+
 ### Talking to "real" APIs over HTTP
 
 By default the mock Qualys/CMDB/Jira APIs are called in-process. To exercise the network path:
@@ -136,9 +141,33 @@ the report says so. `INTEL_MODE=auto` falls back to the bundled snapshot if an A
 The eval exits non-zero if applicability or any guardrail case regresses. CI runs it on
 every push.
 
+### Choosing the model
+
+The same 18 tickets with three Mistral configurations (`triage eval --llm`, one run each,
+Dec 2026):
+
+| | Large 4, reasoning high (default) | Large 4, reasoning low | Small, reasoning none |
+|---|---|---|---|
+| Passed guardrails first try | 11/18 | 18/18 | **18/18** |
+| Fell back to template | 6 (timeouts) | 0 | **0** |
+| Output tokens | 60,184 | 43,761 | **3,586** |
+| Wall time (4 in parallel) | 921 s* | 226 s | **10 s** |
+
+\* sequential run, before parallel drafting was added.
+
+The small model with reasoning off wins. The hard decisions (applicability, priority, target
+version) are made in code, so the model only turns given facts into a few sentences, which
+doesn't need a reasoning model. Large 4 thinks at `high` effort unless told otherwise, which
+caused the timeouts. Small 4 and Large 4 also accept different `reasoning_effort` values
+(`none`/`high` vs `low`/`medium`/`high`). The client now drops a rejected value and retries
+instead of failing.
+
+Caveats: one run per configuration on 18 tickets, and guardrail pass rate measures "invented
+nothing", not writing quality. Ticket text should still be read by a person.
+
 ## Tests
 
-`pytest -q`: 50 tests covering version ordering (OpenSSL letters, OpenSSH `p1`, NetScaler
+`pytest -q`: 57 tests covering version ordering (OpenSSL letters, OpenSSH `p1`, NetScaler
 builds, PAN-OS hotfixes), applicability, scoring rules, task grouping, safe targets, guardrails,
 retry/fallback, the Mistral client (mocked HTTP), RBAC, four-eyes, token hashing, resuming a run
 in a new process, ticket dedup, the append-only trigger and hash-chain tamper detection, and

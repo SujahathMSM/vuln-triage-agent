@@ -49,6 +49,11 @@ class Settings:
     llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "auto"))
     mistral_api_key: str = field(default_factory=lambda: _env("MISTRAL_API_KEY"))
     mistral_model: str = field(default_factory=lambda: _env("MISTRAL_MODEL", "mistral-small-latest"))
+    # Reasoning models (e.g. Mistral Large 4) think at "high" unless told otherwise. Ticket text
+    # doesn't need deep reasoning. Empty = don't send the parameter (for models that reject it).
+    mistral_reasoning_effort: str = field(default_factory=lambda: _env("MISTRAL_REASONING_EFFORT", "low"))
+    llm_timeout_s: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_S", "180")))
+    llm_concurrency: int = field(default_factory=lambda: int(_env("LLM_CONCURRENCY", "4")))
 
     @property
     def db_path(self) -> Path:

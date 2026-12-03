@@ -113,18 +113,24 @@ def run_eval(labels_path: Path, with_llm: bool = False) -> int:
         print(f"   {'ok  ' if ok else 'FAIL'} {name}")
 
     if with_llm:
-        from .enrich import draft_ticket
+        from .enrich import draft_all
         from .llm import get_llm
 
-        llm = get_llm(get_settings())
-        print(f"\n4. Drafting every task with `{llm.name}`")
+        cfg = get_settings()
+        llm = get_llm(cfg)
+        print(f"\n4. Drafting every task with `{llm.name}` ({cfg.llm_concurrency} at a time)", flush=True)
         t0 = time.perf_counter()
-        recs = [draft_ticket(t, llm)[1] for t in tasks]
+        recs = [rec for _d, rec in draft_all(tasks, llm, cfg.llm_concurrency)]
         first = sum(1 for r in recs if r["attempts"] == 1 and not r["fallback"])
         print(f"   first-try pass: {first}/{len(recs)}, retries: {sum(r['attempts'] - 1 for r in recs)}, "
               f"fallbacks: {sum(r['fallback'] for r in recs)}, injection flags: {sum(bool(r['injection_hits']) for r in recs)}")
         print(f"   tokens: {sum(r['prompt_tokens'] for r in recs)} prompt + {sum(r['completion_tokens'] for r in recs)} "
               f"completion; {time.perf_counter() - t0:.1f}s total")
+        ms = sorted(r["ms"] for r in recs)
+        print(f"   per ticket: median {ms[len(ms) // 2] / 1000:.1f}s, slowest {ms[-1] / 1000:.1f}s "
+              f"({next(r['task_id'] for r in recs if r['ms'] == ms[-1])})")
+        if getattr(llm, "rejected_effort", None):
+            print(f"   note: model rejected reasoning_effort, ran without it ({llm.rejected_effort[:120]})")
         for r in recs:
             for v in r["violations"]:
                 print(f"   {r['task_id']}: {v}")

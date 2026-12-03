@@ -17,7 +17,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from . import applicability, report, scoring, tickets
-from .enrich import draft_ticket
+from .enrich import draft_all
 from .models import Asset, CveIntel, Finding, PatchTask, TicketDraft
 from .tasks import build_tasks
 
@@ -100,9 +100,9 @@ def build(deps) -> StateGraph:
     def draft_tickets(state: State) -> State:
         t0 = time.perf_counter()
         drafts, records, updated = {}, [], []
-        for td in state["tasks"]:
-            task = PatchTask(**td)
-            draft, rec = draft_ticket(task, deps.llm)
+        tasks = [PatchTask(**td) for td in state["tasks"]]
+        results = draft_all(tasks, deps.llm, deps.settings.llm_concurrency)
+        for task, (draft, rec) in zip(tasks, results):
             drafts[task.task_id] = draft.model_dump()
             records.append(rec)
             updated.append(task.model_dump())  # analyst_flags may have grown

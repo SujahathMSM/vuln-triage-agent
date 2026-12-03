@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from . import guardrails
 from .llm import LLM
@@ -81,3 +82,11 @@ def draft_ticket(task: PatchTask, llm: LLM, max_attempts: int = 2) -> tuple[Tick
     draft.analyst_flags = list(dict.fromkeys(task.analyst_flags + draft.analyst_flags))
     record["ms"] = int((time.perf_counter() - t0) * 1000)
     return draft, record
+
+
+def draft_all(tasks: list[PatchTask], llm: LLM, workers: int = 4) -> list[tuple[TicketDraft, dict]]:
+    """Draft many tickets concurrently (API calls are I/O-bound). Results keep task order."""
+    if workers <= 1 or len(tasks) <= 1:
+        return [draft_ticket(t, llm) for t in tasks]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(lambda t: draft_ticket(t, llm), tasks))

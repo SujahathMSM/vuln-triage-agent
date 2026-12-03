@@ -48,6 +48,9 @@ def _allowed_versions(task: PatchTask) -> set[str]:
     f = task.facts
     vals = {f.get("installed_version"), f.get("target_version"), f.get("ip")}
     vals |= {c.get("fixed_in") for c in f["cves"]}
+    for c in f["cves"]:  # boundaries of the published vulnerable ranges are facts too
+        for rng in c.get("vulnerable_versions", []):
+            vals |= set(re.findall(r"[0-9][0-9A-Za-z.\-]*", rng))
     return {v.lower() for v in vals if v}
 
 
@@ -62,18 +65,22 @@ def validate(raw: str, task: PatchTask) -> tuple[TicketDraft | None, list[str]]:
 
     problems: list[str] = []
     text = " ".join([draft.summary, draft.risk_explanation, *draft.remediation_steps])
+    # Model-written flags reach the approver too, so they get the fact checks (CVEs, versions,
+    # priority). The false-positive wording check stays off for them: "confirm this isn't a
+    # false positive" is a legitimate thing to ask a human.
+    fact_text = " ".join([text, *draft.analyst_flags])
     allowed_cves = {c.upper() for c in task.cves}
 
-    invented = {c.upper() for c in _CVE.findall(text)} - allowed_cves
+    invented = {c.upper() for c in _CVE.findall(fact_text)} - allowed_cves
     invented |= {c.upper() for c in draft.mentioned_cves} - allowed_cves
     if invented:
         problems.append(f"mentions CVEs not in this task: {sorted(invented)}")
 
-    for p in set(_PRIORITY.findall(text)):
+    for p in set(_PRIORITY.findall(fact_text)):
         if p != task.priority:
             problems.append(f"states priority {p} but the computed priority is {task.priority}")
 
-    bad_versions = {v for v in _VERSION.findall(text)
+    bad_versions = {v for v in _VERSION.findall(fact_text)
                     if v.lower() not in _allowed_versions(task) and not _IPV4.match(v)}
     if bad_versions:
         problems.append(f"mentions versions not in the facts: {sorted(bad_versions)}")

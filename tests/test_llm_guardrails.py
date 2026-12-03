@@ -114,7 +114,7 @@ def test_get_llm_selection(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "auto")
     assert get_llm(get_settings()).name == "template"
     monkeypatch.setenv("MISTRAL_API_KEY", "x")
-    assert get_llm(get_settings()).name == "mistral"
+    assert get_llm(get_settings()).name == "mistral:mistral-small-latest@low"
     monkeypatch.setenv("LLM_PROVIDER", "mistral")
     monkeypatch.delenv("MISTRAL_API_KEY")
     with pytest.raises(RuntimeError):
@@ -128,3 +128,60 @@ def test_mistral_reasoning_chunks_keep_only_text():
         {"type": "text", "text": "{\"ok\": true}"}]}}], "usage": {}}))
     text, _ = MistralLLM("k", "mistral-large-latest").complete("s", "u")
     assert text == '{"ok": true}'
+
+
+@respx.mock
+def test_reasoning_effort_sent_and_dropped_if_unsupported():
+    ok = httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": {}})
+    route = respx.post(URL).mock(side_effect=[
+        httpx.Response(400, json={"message": "Invalid reasoning_effort: low"}), ok])
+    llm = MistralLLM("k", "mistral-small-latest", reasoning_effort="low")
+    llm.complete("s", "u")
+    assert "Invalid reasoning_effort" in llm.rejected_effort
+    first, second = (json.loads(c.request.content) for c in route.calls)
+    assert first["reasoning_effort"] == "low" and "reasoning_effort" not in second
+
+
+@respx.mock
+def test_timeout_is_retried():
+    ok = httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": {}})
+    route = respx.post(URL).mock(side_effect=[httpx.ReadTimeout("slow"), ok])
+    assert MistralLLM("k", "m").complete("s", "u")[0] == "{}" and route.call_count == 2
+
+
+def test_parallel_drafting_keeps_order(pipeline):
+    from vuln_triage.enrich import draft_all
+
+    tasks = pipeline[-1]
+    out = draft_all(tasks, TemplateDrafter(), workers=4)
+    assert [rec["task_id"] for _d, rec in out] == [t.task_id for t in tasks]
+
+
+def test_false_positive_may_quote_vulnerable_versions(pipeline):
+    """Regression: Mistral Large wrote 'vulnerable versions are 2.4.49/2.4.50; fixed in 2.4.60' for a
+    false-positive ticket and the guardrail wrongly rejected it."""
+    task = next(t for t in pipeline[-1] if t.kind == "false_positive" and t.host == "srv-web-02")
+    good = json.dumps({"summary": f"Close false positive on {task.host}",
+                       "risk_explanation": "The flaw affects 2.4.49 and 2.4.50 and is fixed by 2.4.60; the host runs 2.4.62.",
+                       "remediation_steps": ["Confirm the version, then add a scanner exception."], "mentioned_cves": []})
+    assert guardrails.validate(good, task)[1] == []
+    bad = good.replace("2.4.62", "2.4.99")
+    assert guardrails.validate(bad, task)[1]  # still catches invented versions
+
+
+@respx.mock
+def test_api_errors_include_mistral_message():
+    respx.post(URL).mock(return_value=httpx.Response(401, json={"message": "Unauthorized"}))
+    with pytest.raises(httpx.HTTPStatusError, match="Mistral 401: .*Unauthorized"):
+        MistralLLM("bad", "m").complete("s", "u")
+
+
+def test_model_flags_are_fact_checked(pipeline):
+    task = _task(pipeline)
+    base = {"summary": f"Patch Apache on {task.host}", "risk_explanation": f"{task.cves[0]} is exploited in the wild.",
+            "remediation_steps": ["Apply the fix."], "mentioned_cves": [task.cves[0]]}
+    for flag in ("Also check CVE-2031-00001", "Consider 2.4.99 instead", "Could be P4"):
+        _, problems = guardrails.validate(json.dumps({**base, "analyst_flags": [flag]}), task)
+        assert problems, flag
+    ok = {**base, "analyst_flags": ["Confirm this is not a false positive before the change window"]}
+    assert guardrails.validate(json.dumps(ok), task)[1] == []
