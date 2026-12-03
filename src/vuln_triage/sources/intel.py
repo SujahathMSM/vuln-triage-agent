@@ -48,13 +48,13 @@ class IntelService:
     def _nvd(self, cve: str) -> tuple[dict | None, str]:
         mode = self.s.intel_mode
         if mode != "snapshot":
-            cached = self.cache.get(f"nvd_{cve}")
+            cached = self.cache.get(f"nvd2_{cve}")
             if cached is not None:
                 return cached, "cache"
             try:
                 self.progress(f"NVD: fetching {cve}")
                 raw = nvd.trim(self.nvd.fetch(cve))
-                self.cache.put(f"nvd_{cve}", raw)
+                self.cache.put(f"nvd2_{cve}", raw)
                 return raw, "live"
             except (httpx.HTTPError, RuntimeError):
                 if mode == "live":

@@ -24,7 +24,7 @@
     {"finding": "srv-db-01:99005:CVE-2023-48795", "applicable": "affected", "priority": "P3"},
     {"finding": "srv-db-01:99005:CVE-2023-51385", "applicable": "affected", "priority": "P3"},
     {"finding": "srv-build-01:99014:CVE-2024-3094", "applicable": "affected", "priority": "P1",
-     "note": "A backdoored compression library on a build server can poison every artifact it produces. CVSS/EPSS/KEV can't express supply-chain blast radius."},
+     "note": "A backdoored compression library on a build server can poison every artifact it produces. CVSS/EPSS/KEV can't express supply-chain blast radius; the CWE-506 + produces_artifacts rule covers it."},
     {"finding": "srv-build-01:99015:CVE-2023-38545", "applicable": "affected", "priority": "P3"},
     {"finding": "srv-build-01:99015:CVE-2023-38546", "applicable": "affected", "priority": "P4"},
     {"finding": "srv-test-web-01:99001:CVE-2021-41773", "applicable": "affected", "priority": "P2"},

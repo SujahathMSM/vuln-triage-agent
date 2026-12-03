@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
+import textwrap
 from pathlib import Path
 from typing import Optional
 
@@ -59,10 +60,11 @@ def _print_tasks(payload: dict) -> None:
         kind = "" if t["kind"] == "patch" else f"[{t['kind'].replace('_', ' ')}] "
         typer.secho(f"{t['task_id']}  {pri:3} ", fg=color[t["priority"]], bold=True, nl=False)
         typer.echo(f"{kind}{t['summary']}")
-        typer.secho(f"      {t['host']} · {t['product'] or '-'} {t['installed'] or ''} → {t['target'] or '(see advisory)'}"
-                    f" · {', '.join(t['cves'])}", fg="bright_black")
+        detail = (f"{t['host']} · {t['product'] or '-'} {t['installed'] or ''} → {t['target'] or '(see advisory)'}"
+                  f" · {', '.join(t['cves'])}")
+        typer.secho(textwrap.fill(detail, 110, initial_indent=" " * 6, subsequent_indent=" " * 8), fg="bright_black")
         for f in t["flags"]:
-            typer.secho(f"      ! {f}", fg="magenta")
+            typer.secho(textwrap.fill(f, 110, initial_indent="      ! ", subsequent_indent=" " * 8), fg="magenta")
     typer.echo("")
 
 
@@ -211,11 +213,33 @@ def audit_export(path: Path, run_id: Optional[str] = typer.Option(None, "--run")
 # ---------------------------------------------------------------- eval + demo
 @app.command("eval")
 def eval_cmd(labels: Path = typer.Option(Path(__file__).resolve().parents[2] / "eval" / "labels.json"),
-             llm: bool = typer.Option(False, "--llm", help="Also draft every task with the configured LLM.")):
+             llm: bool = typer.Option(False, "--llm", help="Also draft every task with the configured LLM."),
+             save: Optional[Path] = typer.Option(None, "--save", help="Also write the output to this file (UTF-8).")):
     """Compare the agent's applicability + priority with hand labels; red-team the guardrails."""
+    import contextlib
+    import io
+
     from .evaluate import run_eval
 
-    code = run_eval(labels, with_llm=llm)
+    if save is None:
+        raise typer.Exit(run_eval(labels, with_llm=llm))
+
+    class _Tee(io.TextIOBase):  # print live and keep a copy (PowerShell's Tee-Object writes UTF-16)
+        def __init__(self, out):
+            self.out = out  # the stream active now, not sys.__stdout__ (absent under pytest on Windows)
+            self.buf = io.StringIO()
+
+        def write(self, s):
+            self.out.write(s)
+            self.out.flush()
+            return self.buf.write(s)
+
+    tee = _Tee(sys.stdout)
+    with contextlib.redirect_stdout(tee):
+        code = run_eval(labels, with_llm=llm)
+    save.parent.mkdir(parents=True, exist_ok=True)
+    save.write_text(tee.buf.getvalue(), encoding="utf-8")
+    typer.echo(f"saved to {save}")
     raise typer.Exit(code)
 
 

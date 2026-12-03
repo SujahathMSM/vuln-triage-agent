@@ -90,6 +90,10 @@ def build_tasks(scored: list[ScoredFinding], assets: dict[str, Asset], intel: di
             flags.append("Includes 'Potential' (unconfirmed) scanner detections.")
         if any(s.applicability.status == "unverified" for s in items):
             flags.append("Installed version not verified against CMDB.")
+        if any("override_compromise_on_artifact_producer" in s.rules_fired for s in items):
+            flags.append("Embedded malicious code (CWE-506) on a host that produces artifacts: treat as a "
+                         "compromise. Patching is not enough; rebuild the host and review what it built "
+                         "since the first detection.")
         if any("cvss_unknown_assumed_high" in s.rules_fired for s in items):
             flags.append("CVSS missing; impact assumed high.")
 
@@ -114,6 +118,7 @@ def build_tasks(scored: list[ScoredFinding], assets: dict[str, Asset], intel: di
             "environment": asset.environment if asset else "unknown (not in CMDB)",
             "business_criticality": asset.criticality if asset else None,
             "internet_facing": asset.internet_facing if asset else None,
+            "produces_artifacts": asset.produces_artifacts if asset else None,
             "owner_group": asset.owner_group if asset else "Unassigned",
             "product": product if product and not str(product).startswith("qid:") else None,
             "product_name": next((sw.name for sw in (asset.software if asset else [])

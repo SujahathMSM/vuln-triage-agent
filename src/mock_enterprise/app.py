@@ -209,7 +209,14 @@ def jira_comment(key: str, payload: dict = Body(...), authorization: str | None 
 
 
 @app.get("/rest/api/2/search")
-def jira_search(jql: str = "", maxResults: int = 50, authorization: str | None = Header(None)):
+def jira_search_removed():
+    # Jira Cloud removed this endpoint; mirror that so the client can't regress to it.
+    return JSONResponse(status_code=410, content={"errorMessages": [
+        "The requested API has been removed. Please migrate to the /rest/api/3/search/jql API."]})
+
+
+@app.get("/rest/api/2/search/jql")
+def jira_search(jql: str = "", maxResults: int = 50, fields: str = "", authorization: str | None = Header(None)):
     """Supports only: labels = "x" [AND labels = "y" ...] [AND statusCategory != Done]."""
     _check_basic(authorization)
     import re
@@ -224,7 +231,7 @@ def jira_search(jql: str = "", maxResults: int = 50, authorization: str | None =
         if open_only and f["status"]["statusCategory"]["key"] == "done":
             continue
         hits.append(issue)
-    return {"total": len(hits), "maxResults": maxResults, "issues": hits[:maxResults]}
+    return {"issues": hits[:maxResults], "isLast": len(hits) <= maxResults}
 
 
 def main() -> None:

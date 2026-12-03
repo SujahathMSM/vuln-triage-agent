@@ -23,6 +23,9 @@ POLICY = {
     "internet_facing": 15,
     "tiers": [(85, "P1"), (65, "P2"), (45, "P3"), (0, "P4")],
     "sla_days": {"P1": 7, "P2": 14, "P3": 30, "P4": 90},
+    # A planted backdoor is a compromise, not a bug. On a host whose output other systems run,
+    # it spreads to everything built there, which CVSS/EPSS/KEV don't capture.
+    "malicious_code_cwes": {"CWE-506"},
 }
 
 
@@ -67,6 +70,12 @@ def score(finding: Finding, appl: Applicability, intel: CveIntel, asset: Asset |
 
     total = sum(b.values())
     priority = _tier(total)
+
+    if set(intel.cwes) & POLICY["malicious_code_cwes"]:
+        rules.append("embedded_malicious_code")
+        if asset is not None and asset.produces_artifacts and priority != "P1":
+            priority = "P1"
+            rules.append("override_compromise_on_artifact_producer")
 
     # Hard rule: a known-exploited flaw on an internet-facing asset is always P1.
     if intel.kev and asset is not None and asset.internet_facing and priority != "P1":

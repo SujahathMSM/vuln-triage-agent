@@ -74,3 +74,76 @@ def test_live_mode_uses_and_caches_apis(settings, monkeypatch):
     assert summary["nvd"] == {"live": 1}
     _, summary2 = IntelService(get_settings()).gather(["CVE-2099-1"])
     assert summary2["nvd"] == {"cache": 1} and nvd.call_count == 1
+
+
+def test_cwes_and_artifact_tag_loaded(settings):
+    intel, _ = IntelService(settings).gather(["CVE-2024-3094", "CVE-2023-38545"])
+    assert intel["CVE-2024-3094"].cwes == ["CWE-506"] and intel["CVE-2023-38545"].cwes == ["CWE-787"]
+    assets = CmdbClient(make_client(settings, settings.cmdb_url, "demo", "demo")).assets()
+    assert assets["srv-build-01"].produces_artifacts and not assets["srv-pay-web-01"].produces_artifacts
+
+
+def test_cmdb_reads_real_servicenow_shape():
+    """Real ServiceNow (sysparm_display_value=all) returns {"value", "display_value"} objects,
+    and reference fields as sys_ids. The mock returns plain strings. Both must parse."""
+    import json
+
+    def sn(v, d=None):
+        return {"value": v, "display_value": d if d is not None else v}
+
+    server = {"sys_id": sn("abc"), "name": sn("srv-x"), "ip_address": sn("10.0.0.9"),
+              "used_for": sn("production", "Production"), "u_business_criticality": sn("1 - most critical"),
+              "internet_facing": sn("true"), "u_produces_artifacts": sn("false"),
+              "support_group": sn("f00d", "Payments Platform")}
+    sw = {"installed_on": sn("abc", "srv-x"), "display_name": sn("OpenSSL"), "version": sn("1.1.1k"),
+          "u_cpe_product": sn("openssl:openssl")}
+
+    def handler(request):
+        table = request.url.path.rsplit("/", 1)[-1]
+        assert request.url.params["sysparm_display_value"] == "all"
+        return httpx.Response(200, json={"result": [server] if table == "cmdb_ci_server" else [sw]})
+
+    c = CmdbClient(httpx.Client(base_url="https://dev.example", transport=httpx.MockTransport(handler)))
+    a = c.assets()["srv-x"]
+    assert (a.sys_id, a.environment, a.owner_group, a.criticality, a.internet_facing) == \
+        ("abc", "Production", "Payments Platform", 1, True)
+    assert a.software[0].cpe_product == "openssl:openssl" and a.software[0].version == "1.1.1k"
+
+
+def test_jira_uses_search_jql_and_old_endpoint_is_gone(settings):
+    from vuln_triage.integrations.jira import JiraClient
+
+    http = make_client(settings, settings.jira_url, "demo", "demo")
+    assert http.get("/rest/api/2/search", params={"jql": "x"}).status_code == 410  # as on Jira Cloud
+    j = JiraClient(http, "VULN")
+    key = j.create(summary="a ticket", description="d", priority="P1", labels=["vt", "asset-a"])["key"]
+    assert [i["key"] for i in j.find_open(["vt", "asset-a"])] == [key]
+
+
+def test_jira_drops_fields_not_on_create_screen():
+    from vuln_triage.integrations.jira import JiraClient
+
+    sent = []
+
+    def handler(request):
+        body = json.loads(request.content)["fields"]
+        sent.append(body)
+        if "duedate" in body:
+            return httpx.Response(400, json={"errors": {"duedate": "Field 'duedate' cannot be set. It is not on the appropriate screen, or unknown."}})
+        return httpx.Response(201, json={"id": "1", "key": "VULN-1"})
+
+    import json
+    j = JiraClient(httpx.Client(base_url="https://x.atlassian.net", transport=httpx.MockTransport(handler)), "VULN")
+    out = j.create(summary="s", description="d", priority="P1", labels=[], due_date="2026-12-10")
+    assert out["key"] == "VULN-1" and out["dropped_fields"] == ["duedate"]
+    assert "duedate" not in sent[-1] and sent[-1]["priority"] == {"name": "Highest"}
+
+
+def test_jira_other_errors_surface_message():
+    import pytest as _pytest
+    from vuln_triage.integrations.jira import JiraClient
+
+    t = httpx.MockTransport(lambda r: httpx.Response(400, json={"errors": {"project": "valid project is required"}}))
+    with _pytest.raises(httpx.HTTPStatusError, match="valid project is required"):
+        JiraClient(httpx.Client(base_url="https://x", transport=t), "NOPE").create(
+            summary="s", description="d", priority=None, labels=[])

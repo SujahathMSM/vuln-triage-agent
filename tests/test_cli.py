@@ -36,3 +36,10 @@ def test_demo_and_eval_commands():
     assert "chain intact: False, breaks at id 5" in out.output
     out = runner.invoke(app, ["eval"])
     assert out.exit_code == 0 and "Gate (applicability 100% and all guardrail cases): PASS" in out.output
+
+
+def test_eval_save_writes_utf8(tmp_path):
+    out = tmp_path / "results" / "run.txt"
+    assert runner.invoke(app, ["eval", "--save", str(out)]).exit_code == 0
+    raw = out.read_bytes()
+    assert not raw.startswith(b"\xff\xfe") and "30/32" in raw.decode("utf-8")

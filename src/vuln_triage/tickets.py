@@ -67,8 +67,9 @@ def upsert(jira: JiraClient, task: dict, draft: dict, run_id: str, approval: dic
     if existing:
         key = existing[0]["key"]
         cves = ", ".join(task["cves"])
+        pri = task["priority"] or "none (scanner false positive)"
         jira.comment(key, (
-            f"Re-detected in run {run_id}. Priority {task['priority']}, CVEs: {cves}. "
+            f"Re-detected in run {run_id}. Priority {pri}, CVEs: {cves}. "
             f"Target version: {task['facts']['target_version'] or 'see vendor advisory'}. "
             f"Approved by {approval['approver']}."
         ))
@@ -80,4 +81,7 @@ def upsert(jira: JiraClient, task: dict, draft: dict, run_id: str, approval: dic
         labels=labels,
         due_date=task["facts"].get("due_date"),
     )
-    return {"task_id": task["task_id"], "action": "created", "key": issue["key"]}
+    out = {"task_id": task["task_id"], "action": "created", "key": issue["key"]}
+    if issue.get("dropped_fields"):
+        out["dropped_fields"] = issue["dropped_fields"]
+    return out

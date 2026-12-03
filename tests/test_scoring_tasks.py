@@ -57,3 +57,22 @@ def test_same_kev_cve_ranks_lower_on_test_box(pipeline):
     prod = by[("srv-pay-web-01", "CVE-2021-41773")]
     test = by[("srv-test-web-01", "CVE-2021-41773")]
     assert prod.priority == "P1" and test.priority == "P2" and prod.score > test.score
+
+
+def test_backdoor_on_build_host_is_p1_but_ordinary_bug_is_not(pipeline):
+    """xz (CWE-506, planted backdoor) and curl CVE-2023-38545 (CWE-787) score identically on the
+    build server. Only the backdoor should be escalated: the host tag alone can't tell them apart."""
+    *_, scored, tasks = pipeline
+    by = {(s.finding.host, s.finding.cve): s for s in scored}
+    xz, curl = by[("srv-build-01", "CVE-2024-3094")], by[("srv-build-01", "CVE-2023-38545")]
+    assert xz.score == curl.score
+    assert xz.priority == "P1" and "override_compromise_on_artifact_producer" in xz.rules_fired
+    assert curl.priority == "P3"
+    xz_task = next(t for t in tasks if "CVE-2024-3094" in t.cves)
+    assert any("treat as a compromise" in f for f in xz_task.analyst_flags)
+
+
+def test_backdoor_elsewhere_is_flagged_but_not_overridden():
+    intel = CveIntel(cve="C", cvss=10.0, epss=0.9, cwes=["CWE-506"])
+    s = score(_f(), AFFECTED, intel, _a(crit=3))
+    assert "embedded_malicious_code" in s.rules_fired and s.priority == "P3"

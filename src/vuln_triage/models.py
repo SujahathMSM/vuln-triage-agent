@@ -49,6 +49,7 @@ class Asset(BaseModel):
     criticality: int = Field(ge=1, le=4)  # 1 = most critical
     internet_facing: bool
     owner_group: str
+    produces_artifacts: bool = False  # builds/signs software others deploy (CI runners, build servers)
     software: list[Software] = []
 
 
@@ -67,6 +68,7 @@ class CveIntel(BaseModel):
     description: str = ""
     cvss: float | None = None
     cvss_version: str | None = None
+    cwes: list[str] = []  # weakness types, e.g. CWE-506 = embedded malicious code
     published: str | None = None
     affected: list[CpeRange] = []
     epss: float | None = None

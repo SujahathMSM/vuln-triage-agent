@@ -52,6 +52,7 @@ def trim(raw: dict) -> dict:
         "published": c.get("published"),
         "descriptions": [d for d in c.get("descriptions", []) if d.get("lang") == "en"],
         "metrics": metrics,
+        "weaknesses": c.get("weaknesses", []),
         "configurations": c.get("configurations", []),
     }}]}
 
@@ -71,6 +72,8 @@ def parse(raw: dict) -> dict:
             primary = next((x for x in m if x.get("type") == "Primary"), m[0])
             cvss, cvss_version = float(primary["cvssData"]["baseScore"]), ver
             break
+    cwes = sorted({d["value"] for w in c.get("weaknesses", []) for d in w.get("description", [])
+                   if d.get("value", "").startswith("CWE-")})
     affected: list[CpeRange] = []
     for conf in c.get("configurations", []):
         for node in conf.get("nodes", []):
@@ -93,6 +96,7 @@ def parse(raw: dict) -> dict:
         "description": desc,
         "cvss": cvss,
         "cvss_version": cvss_version,
+        "cwes": cwes,
         "published": c.get("published"),
         "affected": [a.model_dump() for a in affected],
     }

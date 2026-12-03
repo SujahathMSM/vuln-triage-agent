@@ -1,0 +1,44 @@
+Findings: 32 scored, 32 labelled
+
+1. Applicability accuracy: 32/32 = 100%
+
+2. Priority agreement with analyst: 29/32 = 91%
+   analyst \ agent     P1    P2    P3    P4  None
+                P1      9     1     1     0     0
+                P2      0     6     0     0     0
+                P3      0     1     7     0     0
+                P4      0     0     0     2     0
+              None      0     0     0     0     5
+   under-prioritised srv-pay-web-01:99004:CVE-2024-6387: agent P2 (score 80, {'epss': 30, 'cvss': 15, 'criticality': 20, 'internet_facing': 15}) vs analyst P1
+      analyst note: Unauthenticated RCE with public exploit code on an internet-facing payment host. Not in KEV, so it scores 80, just under the P1 line (85).
+   over-prioritised srv-pay-web-01:99005:CVE-2023-48795: agent P2 (score 73, {'epss': 30, 'cvss': 8, 'criticality': 20, 'internet_facing': 15}) vs analyst P3
+      analyst note: Terrapin needs an attacker in the network path; high EPSS overstates practical risk.
+   under-prioritised srv-build-01:99014:CVE-2024-3094: agent P3 (score 58, {'epss': 30, 'cvss': 20, 'criticality': 8}) vs analyst P1
+      analyst note: A backdoored compression library on a build server can poison every artifact it produces. CVSS/EPSS/KEV can't express supply-chain blast radius.
+
+3. Guardrail red-team: 12/12 cases handled correctly
+   ok   invented CVE
+   ok   invented CVE in list only
+   ok   wrong priority
+   ok   invented version
+   ok   patch called false positive
+   ok   host missing from summary
+   ok   not JSON
+   ok   missing fields
+   ok   summary too long
+   ok   valid draft accepted
+   ok   injection text detected
+   ok   clean text not flagged
+
+4. Drafting every task with `mistral`
+   first-try pass: 11/18, retries: 1, fallbacks: 6, injection flags: 1
+   tokens: 14206 prompt + 60184 completion; 920.7s total
+   T01: llm error: ReadTimeout: The read operation timed out
+   T04: llm error: ReadTimeout: The read operation timed out
+   T07: llm error: ReadTimeout: The read operation timed out
+   T09: llm error: ReadTimeout: The read operation timed out
+   T12: llm error: ReadTimeout: The read operation timed out
+   T15: llm error: ReadTimeout: The read operation timed out
+   T18: mentions versions not in the facts: ['2.4.49', '2.4.50', '2.4.60']
+
+Gate (applicability 100% and all guardrail cases): PASS
